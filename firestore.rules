@@ -1,0 +1,312 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core identity and validation helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'armanmandal9098@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'Websites',
+        'Web Applications',
+        'Android Applications',
+        'iOS Applications',
+        'UI/UX Design'
+      ];
+    }
+
+    function isSafeUrl(url) {
+      return url is string && url.size() >= 1 && url.size() <= 2000 && url.matches('^(https://|http://|/).+');
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+        'title', 'slug', 'shortDescription', 'description', 'category',
+        'technologies', 'features', 'priceInr', 'thumbnailUrl', 'galleryUrls',
+        'featured', 'available', 'deliveryEstimate', 'createdBy', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'title', 'slug', 'shortDescription', 'description', 'category',
+        'technologies', 'features', 'priceInr', 'thumbnailUrl', 'galleryUrls',
+        'featured', 'available', 'deliveryEstimate', 'livePreviewUrl',
+        'createdBy', 'createdAt', 'updatedAt'
+      ])
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+      && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 140 && data.slug.matches('^[a-z0-9\\-]+$')
+      && data.shortDescription is string && data.shortDescription.size() >= 10 && data.shortDescription.size() <= 280
+      && data.description is string && data.description.size() >= 20 && data.description.size() <= 4000
+      && data.category is string && isValidCategory(data.category)
+      && data.technologies is list && data.technologies.size() >= 1 && data.technologies.size() <= 15 && data.technologies[0] is string
+      && data.features is list && data.features.size() >= 1 && data.features.size() <= 20 && data.features[0] is string
+      && (data.priceInr is int || data.priceInr is float) && data.priceInr >= 0 && data.priceInr <= 100000000
+      && isSafeUrl(data.thumbnailUrl)
+      && data.galleryUrls is list && data.galleryUrls.size() <= 10
+      && (data.galleryUrls.size() == 0 || isSafeUrl(data.galleryUrls[0]))
+      && data.featured is bool
+      && data.available is bool
+      && data.deliveryEstimate is string && data.deliveryEstimate.size() >= 2 && data.deliveryEstimate.size() <= 80
+      && (!data.keys().hasAny(['livePreviewUrl']) || data.livePreviewUrl == '' || (data.livePreviewUrl is string && data.livePreviewUrl.size() <= 500 && data.livePreviewUrl.matches('^https?://.+')))
+      && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderCreate(data) {
+      return data.keys().hasAll([
+        'projectId', 'projectTitle', 'projectCategory', 'quotedPriceInr',
+        'customerName', 'customerEmail', 'customerPhone', 'companyName', 'notes',
+        'status', 'paymentStatus', 'paymentProvider', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'projectId', 'projectTitle', 'projectCategory', 'quotedPriceInr',
+        'customerName', 'customerEmail', 'customerPhone', 'companyName', 'notes',
+        'status', 'paymentStatus', 'paymentProvider',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.projectId)
+      && data.projectTitle is string && data.projectTitle.size() >= 2 && data.projectTitle.size() <= 120
+      && data.projectCategory is string && data.projectCategory.size() >= 2 && data.projectCategory.size() <= 60
+      && (data.quotedPriceInr is int || data.quotedPriceInr is float) && data.quotedPriceInr >= 0 && data.quotedPriceInr <= 100000000
+      && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120
+      && data.customerEmail is string && data.customerEmail.size() >= 5 && data.customerEmail.size() <= 160 && data.customerEmail.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+      && data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 30
+      && data.companyName is string && data.companyName.size() <= 120
+      && data.notes is string && data.notes.size() <= 2000
+      && data.status == 'pending_enquiry'
+      && data.paymentStatus == 'enquiry_only'
+      && data.paymentProvider == 'razorpay_ready'
+      && data.createdAt == request.time
+      && data.updatedAt == request.time;
+    }
+
+    function isValidOrderUpdate(data) {
+      return data.keys().hasAll([
+        'projectId', 'projectTitle', 'projectCategory', 'quotedPriceInr',
+        'customerName', 'customerEmail', 'customerPhone', 'companyName', 'notes',
+        'status', 'paymentStatus', 'paymentProvider', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'projectId', 'projectTitle', 'projectCategory', 'quotedPriceInr',
+        'customerName', 'customerEmail', 'customerPhone', 'companyName', 'notes',
+        'status', 'paymentStatus', 'paymentProvider', 'razorpayOrderId',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.projectId)
+      && data.projectTitle is string && data.projectTitle.size() >= 2 && data.projectTitle.size() <= 120
+      && data.projectCategory is string && data.projectCategory.size() >= 2 && data.projectCategory.size() <= 60
+      && (data.quotedPriceInr is int || data.quotedPriceInr is float) && data.quotedPriceInr >= 0 && data.quotedPriceInr <= 100000000
+      && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120
+      && data.customerEmail is string && data.customerEmail.size() >= 5 && data.customerEmail.size() <= 160
+      && data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 30
+      && data.companyName is string && data.companyName.size() <= 120
+      && data.notes is string && data.notes.size() <= 2000
+      && data.status in ['pending_enquiry', 'contacted', 'payment_link_sent', 'paid', 'completed', 'cancelled']
+      && data.paymentStatus in ['enquiry_only', 'awaiting_payment', 'razorpay_pending', 'paid']
+      && data.paymentProvider in ['razorpay_ready', 'razorpay']
+      && (!data.keys().hasAny(['razorpayOrderId']) || (data.razorpayOrderId is string && data.razorpayOrderId.size() <= 120))
+      && data.createdAt is timestamp
+      && data.updatedAt == request.time;
+    }
+
+    function isValidMessageCreate(data) {
+      return data.keys().hasAll([
+        'name', 'email', 'phone', 'projectType', 'budget', 'message', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'name', 'email', 'phone', 'projectType', 'budget', 'message', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+      && data.email is string && data.email.size() >= 5 && data.email.size() <= 160 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+      && data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 30
+      && data.projectType is string && data.projectType.size() >= 2 && data.projectType.size() <= 80
+      && data.budget is string && data.budget.size() >= 2 && data.budget.size() <= 80
+      && data.message is string && data.message.size() >= 5 && data.message.size() <= 3000
+      && data.status == 'unread'
+      && data.createdAt == request.time
+      && data.updatedAt == request.time;
+    }
+
+    function isValidMessageUpdate(data) {
+      return data.keys().hasAll([
+        'name', 'email', 'phone', 'projectType', 'budget', 'message', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'name', 'email', 'phone', 'projectType', 'budget', 'message', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+      && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+      && data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 30
+      && data.projectType is string && data.projectType.size() >= 2 && data.projectType.size() <= 80
+      && data.budget is string && data.budget.size() >= 2 && data.budget.size() <= 80
+      && data.message is string && data.message.size() >= 5 && data.message.size() <= 3000
+      && data.status in ['unread', 'read', 'replied']
+      && data.createdAt is timestamp
+      && data.updatedAt == request.time;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+        'aboutTitle', 'aboutDescription', 'mission', 'vision', 'values',
+        'statProjectsDelivered', 'statCountriesServed', 'statClientRetention', 'statAvgDeliveryWeeks',
+        'contactEmail', 'contactPhone', 'whatsappNumber', 'locationLabel',
+        'socialGithub', 'socialLinkedin', 'socialInstagram', 'socialX',
+        'updatedBy', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'aboutTitle', 'aboutDescription', 'mission', 'vision', 'values',
+        'statProjectsDelivered', 'statCountriesServed', 'statClientRetention', 'statAvgDeliveryWeeks',
+        'contactEmail', 'contactPhone', 'whatsappNumber', 'locationLabel',
+        'socialGithub', 'socialLinkedin', 'socialInstagram', 'socialX',
+        'updatedBy', 'updatedAt'
+      ])
+      && data.aboutTitle is string && data.aboutTitle.size() >= 2 && data.aboutTitle.size() <= 150
+      && data.aboutDescription is string && data.aboutDescription.size() >= 10 && data.aboutDescription.size() <= 2000
+      && data.mission is string && data.mission.size() >= 10 && data.mission.size() <= 1000
+      && data.vision is string && data.vision.size() >= 10 && data.vision.size() <= 1000
+      && data.values is list && data.values.size() >= 1 && data.values.size() <= 8 && data.values[0] is string
+      && (data.statProjectsDelivered is int || data.statProjectsDelivered is float) && data.statProjectsDelivered >= 0
+      && (data.statCountriesServed is int || data.statCountriesServed is float) && data.statCountriesServed >= 0
+      && (data.statClientRetention is int || data.statClientRetention is float) && data.statClientRetention >= 0 && data.statClientRetention <= 100
+      && (data.statAvgDeliveryWeeks is int || data.statAvgDeliveryWeeks is float) && data.statAvgDeliveryWeeks >= 0
+      && data.contactEmail is string && data.contactEmail.size() >= 5 && data.contactEmail.size() <= 160
+      && data.contactPhone is string && data.contactPhone.size() >= 5 && data.contactPhone.size() <= 40
+      && data.whatsappNumber is string && data.whatsappNumber.size() >= 5 && data.whatsappNumber.size() <= 30
+      && data.locationLabel is string && data.locationLabel.size() >= 2 && data.locationLabel.size() <= 120
+      && data.socialGithub is string && data.socialGithub.size() <= 300
+      && data.socialLinkedin is string && data.socialLinkedin.size() <= 300
+      && data.socialInstagram is string && data.socialInstagram.size() <= 300
+      && data.socialX is string && data.socialX.size() <= 300
+      && data.updatedBy is string && data.updatedBy == request.auth.uid
+      && data.updatedAt == request.time;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'addedAt'])
+      && data.keys().hasOnly(['email', 'role', 'addedAt'])
+      && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+      && data.role == 'admin'
+      && data.addedAt == request.time;
+    }
+
+    // Connection probe document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Marketplace Projects: Public catalog reads, Admin-only writes
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'slug', 'shortDescription', 'description', 'category',
+          'technologies', 'features', 'priceInr', 'thumbnailUrl', 'galleryUrls',
+          'featured', 'available', 'deliveryEstimate', 'livePreviewUrl', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    // Purchase Enquiries / Orders: Public validated create, Admin-only PII read & management
+    match /orders/{orderId} {
+      allow get: if isAdmin() && isValidId(orderId);
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId)
+        && isValidOrderCreate(incoming())
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId));
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidOrderUpdate(incoming())
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'paymentStatus', 'paymentProvider', 'razorpayOrderId', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Contact Messages: Public validated create, Admin-only PII read & management
+    match /messages/{messageId} {
+      allow get: if isAdmin() && isValidId(messageId);
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId)
+        && isValidMessageCreate(incoming());
+      allow update: if isAdmin()
+        && isValidId(messageId)
+        && isValidMessageUpdate(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+
+    // Site Settings (About Us & Contact Details): Public read on main doc, Admin write
+    match /siteSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(settingId) && isValidSiteSettings(incoming());
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && isValidSiteSettings(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'aboutTitle', 'aboutDescription', 'mission', 'vision', 'values',
+          'statProjectsDelivered', 'statCountriesServed', 'statClientRetention', 'statAvgDeliveryWeeks',
+          'contactEmail', 'contactPhone', 'whatsappNumber', 'locationLabel',
+          'socialGithub', 'socialLinkedin', 'socialInstagram', 'socialX',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Admin Registry
+    match /admins/{adminId} {
+      allow get: if isVerified() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminId) && isValidAdminUser(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminId) && adminId != request.auth.uid;
+    }
+  }
+}
