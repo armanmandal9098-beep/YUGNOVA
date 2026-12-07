@@ -1,0 +1,206 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Project",
+      "description": "Digital product or turnkey project listing in the YUGNOVA marketplace.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 140, "pattern": "^[a-z0-9-]+$" },
+        "shortDescription": { "type": "string", "minLength": 10, "maxLength": 280 },
+        "description": { "type": "string", "minLength": 20, "maxLength": 4000 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Websites",
+            "Web Applications",
+            "Android Applications",
+            "iOS Applications",
+            "UI/UX Design"
+          ]
+        },
+        "technologies": { "type": "array", "description": "Up to 15 stack tags" },
+        "features": { "type": "array", "description": "Up to 20 key deliverables" },
+        "priceInr": { "type": "number", "description": "Price in Indian Rupees (INR)" },
+        "thumbnailUrl": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "galleryUrls": { "type": "array", "description": "Up to 10 gallery image URLs" },
+        "featured": { "type": "boolean" },
+        "available": { "type": "boolean" },
+        "deliveryEstimate": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "livePreviewUrl": { "type": "string", "maxLength": 500 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "slug",
+        "shortDescription",
+        "description",
+        "category",
+        "technologies",
+        "features",
+        "priceInr",
+        "thumbnailUrl",
+        "galleryUrls",
+        "featured",
+        "available",
+        "deliveryEstimate",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderEnquiry": {
+      "title": "OrderEnquiry",
+      "description": "Customer purchase enquiry created via Buy Now workflow, ready for future Razorpay checkout integration.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "projectTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "projectCategory": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "quotedPriceInr": { "type": "number" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "customerEmail": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "customerPhone": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "status": {
+          "type": "string",
+          "enum": ["pending_enquiry", "contacted", "payment_link_sent", "paid", "completed", "cancelled"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["enquiry_only", "awaiting_payment", "razorpay_pending", "paid"]
+        },
+        "paymentProvider": { "type": "string", "enum": ["razorpay_ready", "razorpay"] },
+        "razorpayOrderId": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "projectId",
+        "projectTitle",
+        "projectCategory",
+        "quotedPriceInr",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "companyName",
+        "notes",
+        "status",
+        "paymentStatus",
+        "paymentProvider",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Custom project enquiry or direct message submitted through the public Contact section.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "projectType": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "budget": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["unread", "read", "replied"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "email",
+        "phone",
+        "projectType",
+        "budget",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Editable About Us copy, agency metrics, and global contact channels managed in Admin Dashboard.",
+      "type": "object",
+      "properties": {
+        "aboutTitle": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "aboutDescription": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "mission": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "vision": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "values": { "type": "array", "description": "Up to 8 core values" },
+        "statProjectsDelivered": { "type": "number" },
+        "statCountriesServed": { "type": "number" },
+        "statClientRetention": { "type": "number" },
+        "statAvgDeliveryWeeks": { "type": "number" },
+        "contactEmail": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "contactPhone": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "whatsappNumber": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "locationLabel": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "socialGithub": { "type": "string", "maxLength": 300 },
+        "socialLinkedin": { "type": "string", "maxLength": 300 },
+        "socialInstagram": { "type": "string", "maxLength": 300 },
+        "socialX": { "type": "string", "maxLength": 300 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "aboutTitle",
+        "aboutDescription",
+        "mission",
+        "vision",
+        "values",
+        "statProjectsDelivered",
+        "statCountriesServed",
+        "statClientRetention",
+        "statAvgDeliveryWeeks",
+        "contactEmail",
+        "contactPhone",
+        "whatsappNumber",
+        "locationLabel",
+        "socialGithub",
+        "socialLinkedin",
+        "socialInstagram",
+        "socialX",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin role mapping document.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "addedAt"]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Publicly browsable YUGNOVA digital marketplace listings. Write access strictly restricted to authenticated admins."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderEnquiry" },
+      "description": "Customer purchase enquiries (PII isolated to Admin reads; validated public create)."
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Customer contact submissions (PII isolated to Admin reads; validated public create)."
+    },
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Publicly readable About Us and Contact configuration updated exclusively by Admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role registry readable by self/admin and writable only by verified admins."
+    }
+  }
+}

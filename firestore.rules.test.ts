@@ -1,0 +1,98 @@
+/**
+ * Firestore Security Rules Test Specification (Dirty Dozen Adversarial Suite)
+ * Run against Firebase Local Emulator Suite when @firebase/rules-unit-testing is installed.
+ */
+export const dirtyDozenCases = [
+  {
+    id: 1,
+    name: 'Unauthenticated Project Creation',
+    collection: 'projects/hack',
+    operation: 'create',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 2,
+    name: 'Non-Admin Project Price Edit',
+    collection: 'projects/nexus-enterprise-platform',
+    operation: 'update',
+    payload: { priceInr: 1 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 3,
+    name: 'Shadow Field Injection on Order',
+    collection: 'orders/order_evil',
+    operation: 'create',
+    payload: { isPaidOverride: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 4,
+    name: 'Payment Status Spoofing on Order',
+    collection: 'orders/order_spoof',
+    operation: 'create',
+    payload: { status: 'paid', paymentStatus: 'paid' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 5,
+    name: 'Orphaned Project Reference on Order',
+    collection: 'orders/order_orphan',
+    operation: 'create',
+    payload: { projectId: 'nonexistent_999' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 6,
+    name: 'PII Order List Scraping by Public/Non-Admin',
+    collection: 'orders',
+    operation: 'list',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 7,
+    name: 'PII Contact Message Read by Non-Admin',
+    collection: 'messages/msg_1',
+    operation: 'get',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 8,
+    name: 'Contact Message Status Spoofing',
+    collection: 'messages/msg_spoof',
+    operation: 'create',
+    payload: { status: 'replied' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 9,
+    name: 'Spoofed Unverified Admin Email',
+    collection: 'projects/p_spoof',
+    auth: { email: 'armanmandal9098@gmail.com', email_verified: false },
+    operation: 'create',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 10,
+    name: 'ID Poisoning with Invalid Characters',
+    collection: 'projects/bad..id/extra',
+    operation: 'create',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 11,
+    name: 'Backdated Timestamp Forgery',
+    collection: 'messages/msg_time',
+    operation: 'create',
+    payload: { createdAt: '2020-01-01T00:00:00Z' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 12,
+    name: 'Self-Privilege Escalation into /admins',
+    collection: 'admins/attacker_uid',
+    operation: 'create',
+    payload: { role: 'admin' },
+    expected: 'PERMISSION_DENIED',
+  },
+];
