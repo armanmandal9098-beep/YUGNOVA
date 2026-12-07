@@ -1,14 +1,26 @@
+
 import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, Loader2, Mail, MessageCircle, Send } from 'lucide-react';
+import {
+  CheckCircle2,
+  Loader2,
+  Mail,
+  MessageCircle,
+  Send,
+} from 'lucide-react';
 import type { SiteSettings } from '../types';
 import { createContactMessage } from '../services/firestoreService';
 import { isValidEmail, normalizeWhatsappHref } from '../utils/format';
+import emailjs from '@emailjs/browser';
 
 interface ContactSectionProps {
   settings: SiteSettings;
   prefilledProjectType?: string;
   prefilledNote?: string;
-  onNotify: (type: 'success' | 'error' | 'info', title: string, description?: string) => void;
+  onNotify: (
+    type: 'success' | 'error' | 'info',
+    title: string,
+    description?: string
+  ) => void;
 }
 
 const PROJECT_TYPES = [
@@ -60,49 +72,110 @@ export function ContactSection({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+
     setErrorMsg(null);
 
+    // Form validation
     if (name.trim().length < 2) {
       setErrorMsg('Please enter your name (at least 2 characters).');
       return;
     }
+
     if (!isValidEmail(email)) {
       setErrorMsg('Please enter a valid email address.');
       return;
     }
+
     if (phone.trim().length < 5) {
       setErrorMsg('Please provide a valid phone or WhatsApp number.');
       return;
     }
+
     if (message.trim().length < 5) {
       setErrorMsg('Please tell us a little about your project goals.');
       return;
     }
 
     setSubmitting(true);
+
+    let emailSent = false;
+
     try {
+      // EmailJS configuration
+      const serviceId = "service_dg9jsia";
+const templateId = "template_b7h3ye6";
+const publicKey = "N69OfjY6XgkIRlHZb";
+      if (!serviceId || !templateId || !publicKey) {
+        throw new Error(
+          'Email service is not configured. Please check your .env file.'
+        );
+      }
+
+      // Send enquiry to YUGNOVA Gmail
+      await emailjs.send(
+        serviceId,
+        templateId,
+        {
+          from_name: name.trim(),
+          from_email: email.trim(),
+          phone: phone.trim(),
+          project_type: projectType,
+          budget: budget,
+          message: message.trim(),
+        },
+        publicKey
+      );
+
+      emailSent = true;
+
+      // Save enquiry in Firebase Firestore
       const id = await createContactMessage({
-        name,
-        email,
-        phone,
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
         projectType,
         budget,
-        message,
+        message: message.trim(),
       });
+
+      // Success: EmailJS and Firestore both completed
       setSubmittedId(id);
+
       setName('');
       setEmail('');
       setPhone('');
       setMessage('');
+
       onNotify(
         'success',
-        'Message Sent to YUGNOVA',
-        'Your enquiry has been stored securely. We reply within 24 hours.',
+        'Enquiry Sent Successfully',
+        'Your enquiry was submitted by email and saved securely. We will contact you soon.'
       );
+
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Could not send message.';
-      setErrorMsg(msg);
-      onNotify('error', 'Submission Error', msg);
+      const msg =
+        err instanceof Error ? err.message : 'Could not send enquiry.';
+
+      if (emailSent) {
+        setErrorMsg(
+          'Your email was sent, but saving the enquiry to our database failed. Please do not submit again immediately. Contact YUGNOVA directly if needed.'
+        );
+
+        onNotify(
+          'info',
+          'Email Sent - Database Issue',
+          'Your email was sent, but the database could not save the enquiry.'
+        );
+      } else {
+        setErrorMsg(msg);
+
+        onNotify(
+          'error',
+          'Email Submission Failed',
+          msg
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -115,15 +188,18 @@ export function ContactSection({
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+
           {/* Left Column: Studio Direct Channels */}
           <div className="lg:col-span-5 space-y-8">
             <div className="space-y-3">
               <p className="text-xs font-medium tracking-wider text-violet-400">
                 Start a Conversation
               </p>
+
               <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-white [text-wrap:balance]">
                 Let&apos;s Architect Your Next Digital Product
               </h2>
+
               <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
                 Share your timeline, target platform, and goals. Every enquiry goes directly
                 to our engineering &amp; product leads in India.
@@ -138,6 +214,7 @@ export function ContactSection({
                 <div className="p-2.5 rounded-xl bg-violet-500/10 text-violet-300 shrink-0">
                   <Mail className="w-5 h-5" />
                 </div>
+
                 <div className="min-w-0">
                   <p className="text-xs text-zinc-400">Direct Email</p>
                   <p className="text-sm sm:text-base font-medium text-white group-hover:text-violet-300 transition-colors truncate">
@@ -149,7 +226,7 @@ export function ContactSection({
               <a
                 href={normalizeWhatsappHref(
                   settings.whatsappNumber,
-                  'Hi YUGNOVA team, I would like to discuss a digital project.',
+                  'Hi YUGNOVA team, I would like to discuss a digital project.'
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -158,6 +235,7 @@ export function ContactSection({
                 <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-300 shrink-0">
                   <MessageCircle className="w-5 h-5" />
                 </div>
+
                 <div className="min-w-0">
                   <p className="text-xs text-zinc-400">WhatsApp Studio Desk</p>
                   <p className="text-sm sm:text-base font-medium text-white group-hover:text-emerald-300 transition-colors">
@@ -167,28 +245,39 @@ export function ContactSection({
               </a>
             </div>
 
-            <p className="text-xs text-zinc-500">{settings.locationLabel}</p>
+            <p className="text-xs text-zinc-500">
+              {settings.locationLabel}
+            </p>
           </div>
 
-          {/* Right Column: Validated Lead Form */}
+          {/* Right Column: Contact Form */}
           <div className="lg:col-span-7 rounded-2xl border border-white/10 bg-[#090a12] p-6 sm:p-8">
             {submittedId ? (
               <div className="py-8 space-y-5">
                 <div className="flex items-start gap-3">
                   <CheckCircle2 className="w-6 h-6 text-emerald-400 shrink-0 mt-0.5" />
+
                   <div>
                     <h3 className="font-display text-xl font-semibold text-white">
                       Thank You — Enquiry Received
                     </h3>
+
                     <p className="text-sm text-zinc-300 mt-1.5 leading-relaxed">
-                      Your message (<span className="font-mono text-zinc-100">{submittedId}</span>)
-                      is logged in our studio console. Expect a tailored response shortly.
+                      Your enquiry has been emailed to YUGNOVA and saved securely.
+                      Reference ID:{' '}
+                      <span className="font-mono text-zinc-100">
+                        {submittedId}
+                      </span>
                     </p>
                   </div>
                 </div>
+
                 <button
                   type="button"
-                  onClick={() => setSubmittedId(null)}
+                  onClick={() => {
+                    setSubmittedId(null);
+                    setErrorMsg(null);
+                  }}
                   className="px-4 py-2.5 rounded-lg border border-white/15 hover:bg-white/5 text-sm font-medium text-white transition-colors"
                 >
                   Send Another Message
@@ -207,9 +296,13 @@ export function ContactSection({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="contact-name" className="block text-xs font-medium text-zinc-300 mb-1.5">
+                    <label
+                      htmlFor="contact-name"
+                      className="block text-xs font-medium text-zinc-300 mb-1.5"
+                    >
                       Your Name *
                     </label>
+
                     <input
                       id="contact-name"
                       type="text"
@@ -220,10 +313,15 @@ export function ContactSection({
                       className="w-full px-3.5 py-2.5 rounded-lg bg-[#0d0f1a] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-violet-500"
                     />
                   </div>
+
                   <div>
-                    <label htmlFor="contact-email" className="block text-xs font-medium text-zinc-300 mb-1.5">
+                    <label
+                      htmlFor="contact-email"
+                      className="block text-xs font-medium text-zinc-300 mb-1.5"
+                    >
                       Email Address *
                     </label>
+
                     <input
                       id="contact-email"
                       type="email"
@@ -238,9 +336,13 @@ export function ContactSection({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="contact-phone" className="block text-xs font-medium text-zinc-300 mb-1.5">
+                    <label
+                      htmlFor="contact-phone"
+                      className="block text-xs font-medium text-zinc-300 mb-1.5"
+                    >
                       Phone / WhatsApp *
                     </label>
+
                     <input
                       id="contact-phone"
                       type="tel"
@@ -251,10 +353,15 @@ export function ContactSection({
                       className="w-full px-3.5 py-2.5 rounded-lg bg-[#0d0f1a] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-violet-500"
                     />
                   </div>
+
                   <div>
-                    <label htmlFor="contact-type" className="block text-xs font-medium text-zinc-300 mb-1.5">
+                    <label
+                      htmlFor="contact-type"
+                      className="block text-xs font-medium text-zinc-300 mb-1.5"
+                    >
                       Project Type *
                     </label>
+
                     <select
                       id="contact-type"
                       value={projectType}
@@ -271,9 +378,13 @@ export function ContactSection({
                 </div>
 
                 <div>
-                  <label htmlFor="contact-budget" className="block text-xs font-medium text-zinc-300 mb-1.5">
+                  <label
+                    htmlFor="contact-budget"
+                    className="block text-xs font-medium text-zinc-300 mb-1.5"
+                  >
                     Estimated Budget *
                   </label>
+
                   <select
                     id="contact-budget"
                     value={budget}
@@ -289,9 +400,13 @@ export function ContactSection({
                 </div>
 
                 <div>
-                  <label htmlFor="contact-message" className="block text-xs font-medium text-zinc-300 mb-1.5">
+                  <label
+                    htmlFor="contact-message"
+                    className="block text-xs font-medium text-zinc-300 mb-1.5"
+                  >
                     Project Brief *
                   </label>
+
                   <textarea
                     id="contact-message"
                     required
@@ -313,7 +428,10 @@ export function ContactSection({
                   ) : (
                     <Send className="w-4 h-4" />
                   )}
-                  {submitting ? 'Sending Enquiry...' : 'Submit Project Enquiry'}
+
+                  {submitting
+                    ? 'Sending Enquiry...'
+                    : 'Submit Project Enquiry'}
                 </button>
               </form>
             )}
